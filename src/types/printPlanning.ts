@@ -28,6 +28,15 @@ export interface PackResult {
 
 export type RegmarkType = 'opos' | 'roland' | 'graphtec' | 'none';
 
+export interface ExportLayout {
+  foilWidthMm: number;
+  totalLengthMm: number;
+  copies: ExportCopy[];
+  regmarkType: RegmarkType;
+  /** Kiss-cut sheet product: perf-cut the sheet outline with rounded corners (backend honours it with regmarkType 'none'). */
+  sheetCut?: { cornerRadiusMm: number };
+}
+
 export interface ExportCopy {
   fileIndex: number;
   x: number;

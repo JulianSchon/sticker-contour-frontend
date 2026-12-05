@@ -1,5 +1,5 @@
 import type { ContourParams, ContourPreviewResponse } from '../types/contour.ts';
-import type { ExportCopy, RegmarkType } from '../types/printPlanning.ts';
+import type { ExportLayout } from '../types/printPlanning.ts';
 import type { StickerTemplate, TemplateSizeMm } from '../types/template.ts';
 
 function buildBase(): string {
@@ -143,7 +143,7 @@ export async function fetchPdfDimensions(
 
 export async function exportPrintLayoutBlob(
   files: File[],
-  layout: { foilWidthMm: number; totalLengthMm: number; copies: ExportCopy[]; regmarkType: RegmarkType },
+  layout: ExportLayout,
 ): Promise<Blob> {
   const fd = new FormData();
   files.forEach(f => fd.append('files', f, f.name));
@@ -187,7 +187,7 @@ export async function generateTemplatePdfBlob(
 
 export async function exportPrintLayout(
   files: File[],
-  layout: { foilWidthMm: number; totalLengthMm: number; copies: ExportCopy[]; regmarkType: RegmarkType },
+  layout: ExportLayout,
   filename = 'print-foil.pdf'
 ): Promise<void> {
   const blob = await exportPrintLayoutBlob(files, layout);

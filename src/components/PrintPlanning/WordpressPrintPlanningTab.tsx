@@ -13,6 +13,9 @@ const IS_WORDPRESS = import.meta.env.VITE_MODE === 'wordpress';
 
 // A valid 1×1 transparent PNG, used only if rendering a sheet thumbnail fails —
 // the WP media upload rejects an empty/invalid image, so we never send 0 bytes.
+/** Corner radius of the sheet's perf cut (mm). */
+const SHEET_CORNER_RADIUS_MM = 3;
+
 function fallbackPngBlob(): Blob {
   const b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   const bin = atob(b64);
@@ -97,6 +100,8 @@ export function WordpressPrintPlanningTab({ items, onItemsChange, onGoToDesign }
         totalLengthMm: page.heightMm,
         copies: exportCopies,
         regmarkType: 'none' as const,
+        // Perf-cut the sheet outline (through the backing); rounded corners ease the cut.
+        sheetCut: { cornerRadiusMm: SHEET_CORNER_RADIUS_MM },
       };
       const filename = `Kiss-Cut-Ark-${page.label}.pdf`;
 
