@@ -47,6 +47,7 @@ const TEMPLATE_TOOLS = ['peltor', 'arctis-nova', 'olburk', 'vinflaska', 'barfron
 // The "Custom Peltor design" shortcut on the mode-select page links to the
 // dedicated Peltor product page (its own product/price; boots via ?tool=peltor).
 const PELTOR_PRODUCT_URL = 'https://nimstick.se/product/egen-design-peltor/';
+const ARCTIS_NOVA_PRODUCT_URL = 'https://nimstick.se/product/egen-design-steelseries-ark-nova-plate-dekaler/';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('design');
@@ -527,7 +528,7 @@ export default function App() {
             <div className="text-center">
               <h1 className="text-2xl font-black text-white uppercase tracking-widest">{t.modeSelectTitle}</h1>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full max-w-6xl">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-6xl">
               {/* Upload your own image (first / leftmost) */}
               <button
                 onClick={() => { setFlow('upload'); setWpMode('upload'); }}
@@ -572,6 +573,27 @@ export default function App() {
                 </div>
               </button>
 
+              {/* Kiss cut sheet */}
+              <button
+                onClick={() => { setFlow('sheet'); setWpMode('design'); }}
+                className="group flex flex-col items-center gap-4 p-8 rounded-2xl border-2 border-white/10 bg-nim-darker hover:border-pink-400 hover:bg-pink-500/5 transition-all text-left"
+              >
+                <div className="w-16 h-16 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center group-hover:bg-pink-500/20 transition-colors">
+                  <svg className="w-8 h-8 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                      d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                  </svg>
+                </div>
+                <div className="w-full">
+                  <p className="text-base font-black text-white uppercase tracking-wider group-hover:text-pink-400 transition-colors">{t.modeSheet}</p>
+                  <p className="text-xs text-white/40 mt-1 leading-relaxed">{t.modeSheetDesc}</p>
+                </div>
+                <div className="w-full flex justify-end">
+                  <svg className="w-5 h-5 text-white/20 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </div>
+              </button>
               {/* Custom Peltor design — links to the dedicated Peltor product page */}
               <button
                 onClick={() => { (window.top ?? window).location.href = PELTOR_PRODUCT_URL; }}
@@ -594,23 +616,23 @@ export default function App() {
                 </div>
               </button>
 
-              {/* Kiss cut sheet */}
+              {/* Custom SteelSeries Arctis Nova design — links to its own product page */}
               <button
-                onClick={() => { setFlow('sheet'); setWpMode('design'); }}
-                className="group flex flex-col items-center gap-4 p-8 rounded-2xl border-2 border-white/10 bg-nim-darker hover:border-pink-400 hover:bg-pink-500/5 transition-all text-left"
+                onClick={() => { (window.top ?? window).location.href = ARCTIS_NOVA_PRODUCT_URL; }}
+                className="group flex flex-col items-center gap-4 p-8 rounded-2xl border-2 border-white/10 bg-nim-darker hover:border-cyan-400 hover:bg-cyan-500/5 transition-all text-left"
               >
-                <div className="w-16 h-16 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center group-hover:bg-pink-500/20 transition-colors">
-                  <svg className="w-8 h-8 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                      d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                <div className="w-16 h-16 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center group-hover:bg-cyan-500/20 transition-colors">
+                  <svg className="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <circle cx="7" cy="12" r="4.5" strokeWidth={1.5} />
+                    <circle cx="17" cy="12" r="4.5" strokeWidth={1.5} />
                   </svg>
                 </div>
                 <div className="w-full">
-                  <p className="text-base font-black text-white uppercase tracking-wider group-hover:text-pink-400 transition-colors">{t.modeSheet}</p>
-                  <p className="text-xs text-white/40 mt-1 leading-relaxed">{t.modeSheetDesc}</p>
+                  <p className="text-base font-black text-white uppercase tracking-wider group-hover:text-cyan-400 transition-colors">{t.modeArctisNova}</p>
+                  <p className="text-xs text-white/40 mt-1 leading-relaxed">{t.modeArctisNovaDesc}</p>
                 </div>
                 <div className="w-full flex justify-end">
-                  <svg className="w-5 h-5 text-white/20 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5 text-white/20 group-hover:text-cyan-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </div>
