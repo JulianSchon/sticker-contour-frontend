@@ -47,7 +47,7 @@ const TEMPLATE_TOOLS = ['peltor', 'arctis-nova', 'olburk', 'vinflaska', 'barfron
 // The "Custom Peltor design" shortcut on the mode-select page links to the
 // dedicated Peltor product page (its own product/price; boots via ?tool=peltor).
 const PELTOR_PRODUCT_URL = 'https://nimstick.se/product/egen-design-peltor/';
-const ARCTIS_NOVA_PRODUCT_URL = 'https://nimstick.se/product/egen-design-steelseries-ark-nova-plate-dekaler/';
+const ARCTIS_NOVA_PRODUCT_URL = 'https://nimstick.se/product/egen-design-steelseries-arctis-nova-plate-dekaler/';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('design');
