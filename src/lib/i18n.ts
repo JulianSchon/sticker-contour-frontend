@@ -16,6 +16,8 @@ export const translations = {
     modeUploadDesc: 'Upload your own image, pick a cutline and size, and add it to the cart.',
     modePeltor: 'Custom Peltor design',
     modePeltorDesc: 'Design a matching pair of decals for your Peltor ear defenders.',
+    modeArctisNova: 'Custom Arctis Nova design',
+    modeArctisNovaDesc: 'Design a pair of round decals for your SteelSeries Arctis Nova headset.',
 
     // Material & Finish
     stepMaterial: 'Material & Finish',
@@ -195,6 +197,8 @@ export const translations = {
     modeUploadDesc: 'Ladda upp din egen bild, välj skärlinje och storlek och lägg i varukorgen.',
     modePeltor: 'Egen Peltor-design',
     modePeltorDesc: 'Designa ett matchande par dekaler till dina Peltor-hörselkåpor.',
+    modeArctisNova: 'Egen Arctis Nova-design',
+    modeArctisNovaDesc: 'Designa ett par runda dekaler till ditt SteelSeries Arctis Nova-headset.',
 
     // Material & Finish
     stepMaterial: 'Material & Finish',
