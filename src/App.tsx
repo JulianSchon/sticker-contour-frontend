@@ -42,7 +42,7 @@ const IS_WORDPRESS = import.meta.env.VITE_MODE === 'wordpress';
 // product page whose iframe boots straight into the template editor — navigating
 // there (rather than switching mode inside this iframe) keeps the design attached
 // to the correct product & cart.
-const TEMPLATE_TOOLS = ['peltor', 'olburk', 'vinflaska', 'barfront'] as const;
+const TEMPLATE_TOOLS = ['peltor', 'arctis-nova', 'olburk', 'vinflaska', 'barfront'] as const;
 
 // The "Custom Peltor design" shortcut on the mode-select page links to the
 // dedicated Peltor product page (its own product/price; boots via ?tool=peltor).
