@@ -19,6 +19,8 @@ import { useTour } from './hooks/useTour.ts';
 import { fetchTemplate, generateTemplatePdfBlob } from './lib/api.ts';
 import { sameSize } from './lib/templateSize.ts';
 import type { StickerTemplate, TemplateSizeMm } from './types/template.ts';
+import type { DesignPreset } from './types/editor.ts';
+import { FlagBuilder } from './components/FlagBuilder/FlagBuilder.tsx';
 
 const DEFAULT_PARAMS: ContourParams = {
   threshold: 128,
@@ -34,7 +36,7 @@ const DEFAULT_PARAMS: ContourParams = {
 };
 
 type Tab = 'design' | 'contour' | 'print-planning';
-type WpMode = null | 'single' | 'sheet' | 'design' | 'upload' | 'template';
+type WpMode = null | 'single' | 'sheet' | 'design' | 'upload' | 'template' | 'flags';
 
 const IS_WORDPRESS = import.meta.env.VITE_MODE === 'wordpress';
 
@@ -43,6 +45,14 @@ const IS_WORDPRESS = import.meta.env.VITE_MODE === 'wordpress';
 // there (rather than switching mode inside this iframe) keeps the design attached
 // to the correct product & cart.
 const TEMPLATE_TOOLS = ['peltor', 'arctis-nova', 'olburk', 'vinflaska', 'barfront'] as const;
+
+/** Back arrow on the flag product: cut → editor → builder → start page. */
+const flagBackTarget = (mode: WpMode): WpMode =>
+  mode === 'flags' ? null : mode === 'design' ? 'flags' : 'design';
+
+// ?tool=flaggor: the flag builder product. Unlike template tools it is a normal
+// free-form sticker (builder → editor → cut), just with its own product page.
+const FLAG_TOOL = 'flaggor';
 
 // The "Custom Peltor design" shortcut on the mode-select page links to the
 // dedicated Peltor product page (its own product/price; boots via ?tool=peltor).
@@ -55,9 +65,17 @@ export default function App() {
   // goes straight to the editor (it uses `tab`, not `wpMode`).
   const initialTool = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tool') : null;
   const templateId = initialTool && (TEMPLATE_TOOLS as readonly string[]).includes(initialTool) ? initialTool : null;
+  const isFlagTool = initialTool === FLAG_TOOL;
   const [wpMode, setWpMode] = useState<WpMode>(
-    IS_WORDPRESS ? (templateId ? 'template' : null) : 'design',
+    IS_WORDPRESS ? (templateId ? 'template' : isFlagTool ? 'flags' : null) : 'design',
   );
+  // Flag builder output waiting to be loaded into the editor.
+  const [preset, setPreset] = useState<DesignPreset | null>(null);
+  const handleFlagsComplete = (p: Omit<DesignPreset, 'id'>) => {
+    setPreset({ ...p, id: Date.now() });
+    setFlow('single');
+    setWpMode('design');
+  };
   const [template, setTemplate] = useState<StickerTemplate | null>(null);
   // Selected label size for parametric templates; null = the template's default.
   const [templateSizeMm, setTemplateSizeMm] = useState<TemplateSizeMm | null>(null);
@@ -198,7 +216,7 @@ export default function App() {
 
   // ── Header tagline ──────────────────────────────────────────────────────────
   const headerTagline = IS_WORDPRESS
-    ? (wpMode === 'single' ? t.taglineContour : wpMode === 'sheet' ? t.taglinePrint : wpMode === 'design' ? t.modeDesign : wpMode === 'upload' ? t.modeUpload : wpMode === 'template' ? (template?.name ?? (templateId ? templateId.charAt(0).toUpperCase() + templateId.slice(1) : '')) : 'CUTZ')
+    ? (wpMode === 'single' ? t.taglineContour : wpMode === 'sheet' ? t.taglinePrint : wpMode === 'design' ? t.modeDesign : wpMode === 'upload' ? t.modeUpload : wpMode === 'flags' ? t.modeFlags : wpMode === 'template' ? (template?.name ?? (templateId ? templateId.charAt(0).toUpperCase() + templateId.slice(1) : '')) : 'CUTZ')
     : (tab === 'print-planning' ? t.taglinePrint : tab === 'contour' ? t.taglineContour : t.modeDesign);
 
   // Shared preview column for the cut dialog.
@@ -407,7 +425,7 @@ export default function App() {
           <div className="flex items-center gap-3 sm:gap-4">
             {IS_WORDPRESS && wpMode !== null && (
               <button
-                onClick={() => setWpMode(null)}
+                onClick={() => setWpMode(isFlagTool ? flagBackTarget(wpMode) : null)}
                 className="flex items-center gap-1.5 text-white/40 hover:text-white/70 transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -471,7 +489,7 @@ export default function App() {
             {IS_WORDPRESS && wpMode !== null && (
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-nim-yellow/10 border border-nim-yellow/30">
                 <span className="text-xs font-bold uppercase tracking-widest text-nim-yellow">
-                  {wpMode === 'single' ? t.modeSingle : wpMode === 'sheet' ? t.modeSheet : wpMode === 'upload' ? t.modeUpload : t.modeDesign}
+                  {wpMode === 'single' ? t.modeSingle : wpMode === 'sheet' ? t.modeSheet : wpMode === 'upload' ? t.modeUpload : wpMode === 'flags' ? t.modeFlags : t.modeDesign}
                 </span>
               </div>
             )}
@@ -519,8 +537,16 @@ export default function App() {
             templateSizeMm={templateSizeMm}
             onTemplateSizeChange={handleTemplateSizeChange}
             saveDisabled={templateBusy}
+            preset={preset}
           />
         </div>
+
+        {/* Flag builder — kept mounted so going back from the editor keeps the choices. */}
+        {IS_WORDPRESS && isFlagTool && (
+          <div className={wpMode === 'flags' ? '' : 'hidden'}>
+            <FlagBuilder onComplete={handleFlagsComplete} />
+          </div>
+        )}
 
         {/* ── WordPress: mode selection landing (reached via back arrow) ── */}
         {IS_WORDPRESS && wpMode === null && (

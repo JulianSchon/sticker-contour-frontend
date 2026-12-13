@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, FabricImage, IText, Rect, Circle, Ellipse, Triangle, Point, loadSVGFromURL, util } from 'fabric';
 import type { FabricObject } from 'fabric';
 import { DEFAULT_FONT } from '../lib/editorFonts.ts';
-import type { ShapeKind } from '../types/editor.ts';
+import type { DesignPreset, ShapeKind } from '../types/editor.ts';
 import { applyTemplateToCanvas } from '../lib/templateObjects.ts';
 import { removeBackground } from '../lib/api.ts';
 import type { Template } from '../types/content.ts';
@@ -73,7 +73,13 @@ interface UseFabricEditor {
   redo: () => void;
   /** The original uploaded files still used by an object on the canvas. */
   getOriginals: () => File[];
+  /** Replace the canvas content with a ready-made design. */
+  addPreset: (preset: DesignPreset) => Promise<void>;
 }
+
+/** Caption style for presets: bold white text with a dark outline. */
+const CAPTION_FONT = 'Impact';
+const DEFAULT_CAPTION_BAND = { y: 0.8, maxWidth: 0.88 };
 
 let idCounter = 0;
 const nextId = () => `obj_${++idCounter}`;
@@ -461,6 +467,46 @@ export function useFabricEditor(displayWidth: number, displayHeight: number): Us
     restore(canvas, h.stack[h.index]);
   }, [canvas, restore]);
 
+  const addPreset = useCallback(async (preset: DesignPreset) => {
+    if (!canvas) return;
+    const url = URL.createObjectURL(preset.image);
+    objectUrlsRef.current.push(url);
+    const img = await FabricImage.fromURL(url);
+    const cw = canvas.getWidth();
+    const ch = canvas.getHeight();
+    isRestoringRef.current = true;
+    canvas.remove(...canvas.getObjects());
+    canvas.discardActiveObject();
+    img.scale(Math.min(cw / (img.width || 1), ch / (img.height || 1)));
+    img.set({ left: cw / 2, top: ch / 2, originX: 'center', originY: 'center' });
+    setLayerOf(img, { id: nextId(), kind: 'image', label: preset.label });
+    canvas.add(img);
+    const caption = preset.caption?.trim();
+    if (caption) {
+      const band = preset.captionBand ?? DEFAULT_CAPTION_BAND;
+      let fontSize = ch * 0.13;
+      const text = new IText(caption.toUpperCase(), {
+        left: cw / 2, top: ch * band.y, originX: 'center', originY: 'center',
+        fontFamily: CAPTION_FONT, fontSize, fill: '#ffffff',
+        stroke: '#111111', strokeWidth: fontSize * 0.08, paintFirst: 'stroke', textAlign: 'center',
+      });
+      const maxW = cw * band.maxWidth;
+      if ((text.width ?? 0) > maxW) {
+        fontSize *= maxW / (text.width ?? maxW);
+        text.set({ fontSize, strokeWidth: fontSize * 0.08 });
+      }
+      setLayerOf(text, { id: nextId(), kind: 'text', label: caption });
+      canvas.add(text);
+    }
+    isRestoringRef.current = false;
+    canvas.renderAll();
+    rebuildLayers(canvas);
+    // A preset starts a new document: older snapshots belong to another
+    // artboard size, so undo must not reach them.
+    historyRef.current = { stack: [], index: -1 };
+    pushHistory(canvas);
+  }, [canvas, rebuildLayers, pushHistory]);
+
   const getOriginals = useCallback((): File[] => {
     if (!canvas) return [];
     const files = new Set<File>();
@@ -476,6 +522,6 @@ export function useFabricEditor(displayWidth: number, displayHeight: number): Us
     canvasElRef, canvas, layers, selectedId, selected, canUndo, canRedo,
     addText, addImageFromFile, addImageFromUrl, applyTemplate, addShape, updateSelected, duplicateSelected,
     deleteSelected, clear, bringForward, sendBackward, selectLayer, undo, redo, guides,
-    removeBackgroundSelected, removingBg, bgError, getOriginals,
+    removeBackgroundSelected, removingBg, bgError, getOriginals, addPreset,
   };
 }

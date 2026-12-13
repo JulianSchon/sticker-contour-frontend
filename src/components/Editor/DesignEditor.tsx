@@ -13,7 +13,7 @@ import { useContentLibrary } from '../../hooks/useContentLibrary.ts';
 import { flattenCanvas } from '../../lib/flatten.ts';
 import { exportDimensions } from '../../lib/printSize.ts';
 import { useLang } from '../../lib/LangContext.ts';
-import { DEFAULT_ARTBOARD, type ArtboardSize, type EditorTool } from '../../types/editor.ts';
+import { DEFAULT_ARTBOARD, type ArtboardSize, type DesignPreset, type EditorTool } from '../../types/editor.ts';
 import type { StickerTemplate, TemplateSizeMm } from '../../types/template.ts';
 import { TemplateGuide } from './TemplateGuide.tsx';
 import { TemplateFill } from './TemplateFill.tsx';
@@ -50,6 +50,8 @@ interface Props {
   onTemplateSizeChange?: (size: TemplateSizeMm) => void;
   /** Blocks Save while the template is being (re)fetched for a new size. */
   saveDisabled?: boolean;
+  /** A ready-made design to load (once per preset id), e.g. from the flag builder. */
+  preset?: DesignPreset | null;
 }
 
 export interface FlattenedDesign {
@@ -68,7 +70,7 @@ export interface DesignEditorHandle {
   getOriginals: () => File[];
 }
 
-export const DesignEditor = forwardRef<DesignEditorHandle, Props>(function DesignEditor({ onComplete, template, bgColor, onBgColorChange, onSaveTemplate, pairMode, onPairModeChange, templateSizeMm, onTemplateSizeChange, saveDisabled }, ref) {
+export const DesignEditor = forwardRef<DesignEditorHandle, Props>(function DesignEditor({ onComplete, template, bgColor, onBgColorChange, onSaveTemplate, pairMode, onPairModeChange, templateSizeMm, onTemplateSizeChange, saveDisabled, preset }, ref) {
   const { t } = useLang();
   const [size, setSize] = useState<ArtboardSize>(DEFAULT_ARTBOARD);
   const [tool, setTool] = useState<EditorTool>('uploads');
@@ -108,6 +110,20 @@ export const DesignEditor = forwardRef<DesignEditorHandle, Props>(function Desig
   const editor = useFabricEditor(displayWidth, displayHeight);
   const { library, isLoading: libLoading } = useContentLibrary();
   const { canvas, undo, redo, deleteSelected, duplicateSelected, selectedId } = editor;
+
+  // Load a preset: first size the artboard to it, then (once the canvas has the
+  // new proportions) replace the content. Each preset id loads exactly once.
+  const loadedPresetRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (preset && loadedPresetRef.current !== preset.id) setSize(preset.artboard);
+  }, [preset]);
+  useEffect(() => {
+    if (!preset || !editor.canvas || loadedPresetRef.current === preset.id) return;
+    const want = preset.artboard.hCm / preset.artboard.wCm;
+    if (Math.abs(displayHeight / displayWidth - want) > 0.02) return; // still resizing
+    loadedPresetRef.current = preset.id;
+    void editor.addPreset(preset);
+  }, [preset, editor.canvas, editor.addPreset, displayWidth, displayHeight]);
 
   // Different designs per shield: keep each object inside its own shield.
   useShieldClips(canvas, template, shieldBoxes, pairMode === 'different', displayWidth, displayHeight);
