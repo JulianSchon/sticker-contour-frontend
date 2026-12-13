@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listFlags, type Flag } from '../../lib/flags.ts';
 import {
-  canvasSize, loadFlagImage, renderDiagonalSplit,
-  type FlagImage, type FlagShape, type SplitDirection,
+  canvasSize, loadFlagImage, renderFlagDesign,
+  type FlagImage, type FlagShape, type FlagTemplateId, type SplitDirection,
 } from '../../lib/flagComposer.ts';
+import { FLAG_TEMPLATES, SPLIT_DIRECTIONS } from '../../lib/flagSeams.ts';
 import { useLang } from '../../lib/LangContext.ts';
 import type { DesignPreset } from '../../types/editor.ts';
 import { FlagPicker } from './FlagPicker.tsx';
-
-/** Templates offered in step 1. Only the diagonal split exists so far. */
-type FlagTemplate = 'diagonal';
+import { TemplatePicker, templateLabel } from './TemplatePicker.tsx';
 
 interface FlagBuilderProps {
   /** Hand the finished design to the editor. */
@@ -24,12 +23,31 @@ const DEFAULT_CODES = ['se', 'de'] as const;
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
+/** Where the editor puts the caption, so it stays on the artwork for each shape. */
+const CAPTION_BANDS: Record<FlagShape, { y: number; maxWidth: number }> = {
+  rect: { y: 0.8, maxWidth: 0.88 },
+  square: { y: 0.8, maxWidth: 0.88 },
+  circle: { y: 0.74, maxWidth: 0.66 },
+  heart: { y: 0.5, maxWidth: 0.6 },
+};
+
+/** Icon for a seam direction: a box with the split line. */
+function DirectionIcon({ dir }: { dir: SplitDirection }) {
+  const line = { '/': [1, 17, 23, 1], '\\': [1, 1, 23, 17], '|': [12, 1, 12, 17], '-': [1, 9, 23, 9] }[dir];
+  return (
+    <svg viewBox="0 0 24 18" className="w-6 h-[18px] mx-auto" aria-hidden>
+      <rect x="1" y="1" width="22" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <line x1={line[0]} y1={line[1]} x2={line[2]} y2={line[3]} stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export function FlagBuilder({ onComplete }: FlagBuilderProps) {
   const { t, lang } = useLang();
   const flags = useMemo(() => listFlags(lang), [lang]);
   const byCode = (code: string) => flags.find(f => f.code === code) ?? flags[0];
 
-  const [template, setTemplate] = useState<FlagTemplate | null>(null);
+  const [template, setTemplate] = useState<FlagTemplateId | null>(null);
   const [codes, setCodes] = useState<[string, string]>([...DEFAULT_CODES]);
   const [openPicker, setOpenPicker] = useState<0 | 1 | null>(null);
   const [direction, setDirection] = useState<SplitDirection>('/');
@@ -40,7 +58,7 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [thumb, setThumb] = useState<string | null>(null);
+  const [sample, setSample] = useState<[FlagImage, FlagImage] | null>(null);
 
   // Loaded flag images, kept across re-renders so changing options is instant.
   const imageCache = useRef(new Map<string, Promise<FlagImage>>());
@@ -54,23 +72,29 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
   };
 
   const [flagA, flagB] = [byCode(codes[0]), byCode(codes[1])];
-  const opts = { shape, direction, worn, seed };
+  const info = FLAG_TEMPLATES.find(x => x.id === template);
 
   const render = async (longSide: number) => {
+    if (!template) throw new Error('no template');
     const [a, b] = await Promise.all([loadImage(flagA), loadImage(flagB)]);
-    return renderDiagonalSplit(a, b, opts, longSide);
+    return renderFlagDesign(a, b, { template, shape, direction, worn, seed }, longSide);
   };
 
-  // Template card thumbnail, drawn with the real renderer.
+  // Sample flags for the template thumbnails.
   useEffect(() => {
     let stale = false;
     Promise.all(DEFAULT_CODES.map(c => loadImage(byCode(c))))
-      .then(([a, b]) => renderDiagonalSplit(a, b, { shape: 'rect', direction: '/', worn: false, seed: 1 }, 480))
-      .then(c => { if (!stale) setThumb(c.toDataURL('image/png')); })
+      .then(([a, b]) => { if (!stale) setSample([a, b]); })
       .catch(() => undefined);
     return () => { stale = true; };
     // Deps: once per mount
   }, []);
+
+  const pickTemplate = (id: FlagTemplateId) => {
+    setTemplate(id);
+    setDirection(FLAG_TEMPLATES.find(x => x.id === id)?.defaultDirection ?? '/');
+    setPreview(null);
+  };
 
   useEffect(() => {
     if (!template) return;
@@ -88,15 +112,14 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
       const canvas = await render(EXPORT_LONG_SIDE);
       const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/png'));
       if (!blob) throw new Error('export failed');
-      const name = `flaggor-${flagA.code}-${flagB.code}.png`;
+      const name = `flaggor-${template}-${flagA.code}-${flagB.code}.png`;
       const { w, h } = canvasSize(shape, EXPORT_LONG_SIDE);
       onComplete({
         artboard: { wCm: ARTBOARD_WIDTH_CM, hCm: Math.round((ARTBOARD_WIDTH_CM * h) / w * 10) / 10 },
         image: new File([blob], name, { type: 'image/png' }),
         label: `${flagA.name} / ${flagB.name}`,
         caption: caption.trim() || undefined,
-        // Keep the text inside the circle's chord on round stickers.
-        captionBand: shape === 'circle' ? { y: 0.74, maxWidth: 0.66 } : { y: 0.8, maxWidth: 0.88 },
+        captionBand: CAPTION_BANDS[shape],
       });
     } catch {
       setError(t.flagsLoadError);
@@ -105,41 +128,23 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
     }
   };
 
-  if (!template) {
-    return (
-      <div className="flex flex-col items-center gap-8 py-8">
-        <h1 className="text-2xl font-black text-white uppercase tracking-widest">{t.flagsChooseTemplate}</h1>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full max-w-4xl">
-          <button
-            type="button"
-            onClick={() => setTemplate('diagonal')}
-            className="group flex flex-col gap-4 p-6 rounded-2xl border-2 border-white/10 bg-nim-darker hover:border-nim-yellow hover:bg-nim-yellow/5 transition-all text-left"
-          >
-            {thumb
-              ? <img src={thumb} alt="" className="w-full rounded-lg" />
-              : <div className="w-full aspect-[4/3] rounded-lg bg-white/5 animate-pulse" />}
-            <div>
-              <p className="text-base font-black text-white uppercase tracking-wider group-hover:text-nim-yellow transition-colors">{t.flagsTplDiagonal}</p>
-              <p className="text-xs text-white/40 mt-1">{t.flagsTplDiagonalDesc}</p>
-            </div>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!template) return <TemplatePicker sample={sample} onPick={pickTemplate} />;
 
   const segBtn = (active: boolean) =>
-    `flex-1 px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wide transition-colors ${
+    `flex-1 px-1.5 py-2 rounded-md text-xs font-bold uppercase tracking-wide transition-colors ${
       active ? 'bg-nim-yellow text-nim-black' : 'bg-nim-darker text-white/70 hover:text-white border border-white/10'
     }`;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
       <div className="flex flex-col gap-3">
-        <button type="button" onClick={() => setTemplate(null)} className="self-start flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-white/50 hover:text-white">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-          {t.flagsBack}
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => setTemplate(null)} className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-white/50 hover:text-white">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+            {t.flagsBack}
+          </button>
+          <span className="text-xs font-black uppercase tracking-widest text-nim-yellow">{templateLabel(t, template).name}</span>
+        </div>
         <div
           className="flex items-center justify-center rounded-2xl border border-white/10 p-6 min-h-[320px] lg:min-h-[520px]"
           style={{ backgroundImage: 'repeating-conic-gradient(#2a2a2a 0% 25%, #222 0% 50%)', backgroundSize: '24px 24px' }}
@@ -171,9 +176,9 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
           <div>
             <p className="nim-label mb-2">{t.flagsDirection}</p>
             <div className="flex gap-2">
-              {(['/', '\\'] as const).map(d => (
-                <button key={d} type="button" onClick={() => setDirection(d)} className={segBtn(direction === d)} aria-label={d}>
-                  <svg viewBox="0 0 24 18" className="w-6 h-[18px] mx-auto"><rect x="1" y="1" width="22" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" /><line x1="1" y1={d === '/' ? 17 : 1} x2="23" y2={d === '/' ? 1 : 17} stroke="currentColor" strokeWidth="1.5" /></svg>
+              {SPLIT_DIRECTIONS.map(d => (
+                <button key={d} type="button" onClick={() => setDirection(d)} className={segBtn(direction === d)} aria-label={d} aria-pressed={direction === d}>
+                  <DirectionIcon dir={d} />
                 </button>
               ))}
             </div>
@@ -181,7 +186,7 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
           <div>
             <p className="nim-label mb-2">{t.flagsShape}</p>
             <div className="flex gap-2">
-              {([['rect', t.flagsShapeRect], ['square', t.flagsShapeSquare], ['circle', t.flagsShapeCircle]] as const).map(([s, label]) => (
+              {([['rect', t.flagsShapeRect], ['square', t.flagsShapeSquare], ['circle', t.flagsShapeCircle], ['heart', t.flagsShapeHeart]] as const).map(([s, label]) => (
                 <button key={s} type="button" onClick={() => setShape(s)} className={segBtn(shape === s)}>{label}</button>
               ))}
             </div>
@@ -192,7 +197,7 @@ export function FlagBuilder({ onComplete }: FlagBuilderProps) {
               <button type="button" onClick={() => setWorn(false)} className={segBtn(!worn)}>{t.flagsLookClean}</button>
               <button type="button" onClick={() => setWorn(true)} className={segBtn(worn)}>{t.flagsLookWorn}</button>
             </div>
-            {worn && (
+            {(worn || info?.randomized) && (
               <button type="button" onClick={() => setSeed(newSeed())} className="mt-2 text-xs font-bold text-nim-yellow hover:underline">
                 ↻ {t.flagsReshuffle}
               </button>
