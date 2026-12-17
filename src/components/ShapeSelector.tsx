@@ -68,11 +68,24 @@ const SHAPES: { value: ShapeType; labelEn: string; labelSv: string; icon: React.
   },
 ];
 
+/** Percent of the image moved per arrow click. */
+export const SHAPE_NUDGE_STEP = 0.2;
+
+/** Clamp to ±50 % and round to 0.1 so repeated 0.2 steps don't drift (0.6000000001). */
+export function clampShapeOffset(v: number): number {
+  return Math.round(Math.max(-50, Math.min(50, v)) * 10) / 10;
+}
+
+export function formatShapeOffset(v: number): string {
+  return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+}
+
 export function ShapeSelector({ value, onChange, shapeSize, onSizeChange, shapeOffsetX, shapeOffsetY, onOffsetChange }: Props) {
   const { lang } = useLang();
   const pct = ((shapeSize - 10) / (100 - 10)) * 100;
-  const STEP = 5;
-  const clamp = (v: number) => Math.max(-50, Math.min(50, v));
+  // Fine nudge: 5 % per click jumped too far to place a cut shape precisely.
+  const STEP = SHAPE_NUDGE_STEP;
+  const clamp = clampShapeOffset;
 
   return (
     <div className="space-y-4">
@@ -151,7 +164,7 @@ export function ShapeSelector({ value, onChange, shapeSize, onSizeChange, shapeO
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/></svg>
             </button>
           </div>
-          <p className="text-xs text-white/20 text-center">{shapeOffsetX > 0 ? '+' : ''}{shapeOffsetX}% / {shapeOffsetY > 0 ? '+' : ''}{shapeOffsetY}%</p>
+          <p className="text-xs text-white/20 text-center">{formatShapeOffset(shapeOffsetX)} / {formatShapeOffset(shapeOffsetY)}</p>
         </div>
         </div>
       )}
